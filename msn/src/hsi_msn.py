@@ -4,7 +4,9 @@ import torch
 import torch.nn as nn
 import copy
 
-from src.vit_hsi import VisionTransformerHSI, VisionTransformerSpec, VisionTransformerVanilla
+from src.vit_hsi import VisionTransformerHSI
+from src.vit_spec import VisionTransformerSpec
+from src.vit_vanilla import VisionTransformerVanilla
 
 
 
@@ -42,7 +44,8 @@ class MSNModel(nn.Module):
                                                     drop_path_rate= config.drop_path_rate, 
                                                     trunc_init= config.trunc_init,
                                                     bwpe= config.bwpe,
-                                                    norm_layer=nn.LayerNorm)
+                                                    norm_layer=nn.LayerNorm,
+                                                    pooling_type= config.pooling_type)
         
         #-- target encoder 
         self.target_encoder = copy.deepcopy(self.student_encoder)

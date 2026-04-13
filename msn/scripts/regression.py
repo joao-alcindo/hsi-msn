@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 import argparse
 import xgboost as xgb
 from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
+from sklearn.model_selection import KFold
 
 
 def load_embeddings_and_targets(model_name, embeddings_base='./embeddings'):
@@ -37,85 +38,102 @@ def load_embeddings_and_targets(model_name, embeddings_base='./embeddings'):
 
 
 def train_and_evaluate_xgboost(embeddings, targets, elementos=['B', 'Cu', 'Zn', 'Fe', 'S', 'Mn'],
-                               test_size=0.2, random_seed=42):
+                               n_folds=5, random_seed=42):
     """
-    Train XGBoost for each element and return results.
+    Train XGBoost for each element using K-Fold cross-validation.
+    
+    Args:
+        embeddings: numpy array with embeddings
+        targets: DataFrame with targets
+        elementos: list of elements to predict
+        n_folds: number of folds for cross-validation
+        random_seed: random seed for reproducibility
     
     Returns:
-        results_df: DataFrame with metrics
-        predictions_dict: Dictionary with predictions for each element
+        results_df: DataFrame with metrics (mean ± std across folds)
+        predictions_dict: Dictionary with predictions for each element (all folds)
     """
-    # Split train/val based on sample_index
-    if 'sample_index' in targets.columns:
-        sample_idx = targets['sample_index'].nunique()
-        np.random.seed(random_seed)
-        train_indices = np.random.choice(sample_idx, 
-                                        size=int((1-test_size) * sample_idx), 
-                                        replace=False)
-        val_indices = np.setdiff1d(np.arange(sample_idx), train_indices)
-        
-        X_train_idx = targets[targets['sample_index'].isin(train_indices)].index
-        X_val_idx = targets[targets['sample_index'].isin(val_indices)].index
-    else:
-        # Simple split if no sample_index
-        n_samples = len(embeddings)
-        indices = np.arange(n_samples)
-        np.random.seed(random_seed)
-        np.random.shuffle(indices)
-        
-        split_point = int((1-test_size) * n_samples)
-        X_train_idx = indices[:split_point]
-        X_val_idx = indices[split_point:]
-    
-    E_train = embeddings[X_train_idx]
-    E_val = embeddings[X_val_idx]
-    
     results = []
     predictions_dict = {}
+    
+    # Setup K-Fold
+    kf = KFold(n_splits=n_folds, shuffle=True, random_state=random_seed)
     
     for elemento in elementos:
         if elemento not in targets.columns:
             print(f"⚠️  Elemento {elemento} não encontrado!")
             continue
         
-        print(f"  Treinando {elemento}...", end=' ')
+        print(f"  Treinando {elemento} (5-fold CV)...", end=' ')
         
-        y_train = targets.loc[X_train_idx, elemento].values
-        y_val = targets.loc[X_val_idx, elemento].values
+        # Store metrics for each fold
+        fold_r2_scores = []
+        fold_mae_scores = []
+        fold_rmse_scores = []
         
-        # XGBoost model
-        model = xgb.XGBRegressor(
-            objective='reg:squarederror',
-            n_estimators=200,
-            learning_rate=0.05,
-            max_depth=5,
-            early_stopping_rounds=50,
-            n_jobs=-1,
-            random_state=random_seed
-        )
+        # Store all predictions
+        all_y_true = []
+        all_y_pred = []
         
-        model.fit(
-            E_train, y_train,
-            eval_set=[(E_val, y_val)],
-            verbose=False
-        )
+        y_full = targets[elemento].values
         
-        preds = model.predict(E_val)
+        # K-Fold Cross-Validation
+        for fold_idx, (train_idx, val_idx) in enumerate(kf.split(embeddings)):
+            E_train = embeddings[train_idx]
+            E_val = embeddings[val_idx]
+            
+            y_train = y_full[train_idx]
+            y_val = y_full[val_idx]
+            
+            # XGBoost model
+            model = xgb.XGBRegressor(
+                objective='reg:squarederror',
+                n_estimators=200,
+                learning_rate=0.05,
+                max_depth=5,
+                early_stopping_rounds=50,
+                n_jobs=-1,
+                random_state=random_seed + fold_idx
+            )
+            
+            model.fit(
+                E_train, y_train,
+                eval_set=[(E_val, y_val)],
+                verbose=False
+            )
+            
+            preds = model.predict(E_val)
+            
+            # Calculate metrics for this fold
+            r2 = r2_score(y_val, preds)
+            mae = mean_absolute_error(y_val, preds)
+            rmse = np.sqrt(mean_squared_error(y_val, preds))
+            
+            fold_r2_scores.append(r2)
+            fold_mae_scores.append(mae)
+            fold_rmse_scores.append(rmse)
+            
+            # Store predictions
+            all_y_true.extend(y_val)
+            all_y_pred.extend(preds)
         
-        # Metrics
-        r2 = r2_score(y_val, preds)
-        mae = mean_absolute_error(y_val, preds)
-        rmse = np.sqrt(mean_squared_error(y_val, preds))
+        # Calculate mean and std across folds
+        r2_mean = np.mean(fold_r2_scores)
+        r2_std = np.std(fold_r2_scores)
+        mae_mean = np.mean(fold_mae_scores)
+        mae_std = np.std(fold_mae_scores)
+        rmse_mean = np.mean(fold_rmse_scores)
+        rmse_std = np.std(fold_rmse_scores)
         
-        results.append([elemento, r2, mae, rmse])
+        results.append([elemento, r2_mean, r2_std, mae_mean, mae_std, rmse_mean, rmse_std])
         predictions_dict[elemento] = {
-            'y_true': y_val,
-            'y_pred': preds
+            'y_true': np.array(all_y_true),
+            'y_pred': np.array(all_y_pred)
         }
         
-        print(f"R²={r2:.4f}")
+        print(f"R²={r2_mean:.4f}±{r2_std:.4f}")
     
-    results_df = pd.DataFrame(results, columns=['Elemento', 'R2', 'MAE', 'RMSE'])
+    results_df = pd.DataFrame(results, columns=['Elemento', 'R2_mean', 'R2_std', 'MAE_mean', 'MAE_std', 'RMSE_mean', 'RMSE_std'])
     return results_df, predictions_dict
 
 

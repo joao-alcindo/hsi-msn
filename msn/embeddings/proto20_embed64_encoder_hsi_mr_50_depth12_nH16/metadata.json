@@ -1,7 +1,7 @@
 {
   "model_name": "proto20_embed64_encoder_hsi_mr_50_depth12_nH16",
   "checkpoint": "min_loss_checkpoint.pth",
-  "epoch": 84,
+  "epoch": 134,
   "num_samples": 1876,
   "embed_dim": 64,
   "num_prototypes": 20,

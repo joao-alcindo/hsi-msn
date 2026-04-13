@@ -40,7 +40,7 @@ trunc_init: True
 
 # Configurações específicas da MSN
 num_prototipos: 20
-mask_ratio: 0.50 # Porcentagem de patches mascarados para as visões âncora
+mask_ratio: 0.75 # Porcentagem de patches mascarados para as visões âncora
 rand_views: 5 # Número de visões âncora (e.g., uma aleatória e uma focal)
 focal_views: 5 # Parâmetro adicionado para consistência com o train.py
 
@@ -51,6 +51,7 @@ num_workers: 8
 pin_memory: True
 
 spectral_jitter_strength: 0.1    # Intensidade da perturbação espectral
+
 
 bwpe : False   # Usar Embedding de Patch em Blocos (Blockwise Patch Embedding)
 encoder_type: vanilla  # Tipo de codificador: 'hsi' ou 'spec'

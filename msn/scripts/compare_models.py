@@ -45,12 +45,12 @@ def create_comparison_plots(df, output_dir='./comparison'):
     os.makedirs(output_dir, exist_ok=True)
     
     # 1. Heatmap of R² by model and element
-    pivot_r2 = df.pivot(index='Model', columns='Elemento', values='R2')
+    pivot_r2 = df.pivot(index='Model', columns='Elemento', values='R2_mean')
     
     plt.figure(figsize=(10, len(pivot_r2) * 0.5 + 2))
     sns.heatmap(pivot_r2, annot=True, fmt='.3f', cmap='RdYlGn', 
-                vmin=0, vmax=1, cbar_kws={'label': 'R²'})
-    plt.title('R² Score por Modelo e Elemento', fontsize=14, weight='bold')
+                vmin=0, vmax=1, cbar_kws={'label': 'R² (mean)'})
+    plt.title('R² Score por Modelo e Elemento (5-fold CV mean)', fontsize=14, weight='bold')
     plt.xlabel('Elemento')
     plt.ylabel('Modelo')
     plt.tight_layout()
@@ -61,9 +61,9 @@ def create_comparison_plots(df, output_dir='./comparison'):
     # 2. Boxplot of R² by element
     plt.figure(figsize=(12, 6))
     df_sorted = df.sort_values('Elemento')
-    sns.boxplot(data=df_sorted, x='Elemento', y='R2', palette='Set2')
+    sns.boxplot(data=df_sorted, x='Elemento', y='R2_mean', palette='Set2')
     plt.title('Distribuição de R² por Elemento (todos os modelos)', fontsize=14, weight='bold')
-    plt.ylabel('R² Score')
+    plt.ylabel('R² Score (mean)')
     plt.ylim(0, 1)
     plt.grid(True, alpha=0.3, axis='y')
     plt.tight_layout()
@@ -71,13 +71,19 @@ def create_comparison_plots(df, output_dir='./comparison'):
     plt.close()
     print(f"✓ Boxplot R² salvo")
     
-    # 3. Bar graph by model (average R²)
-    avg_r2 = df.groupby('Model')['R2'].mean().sort_values(ascending=False)
+    # 3. Bar graph by model (average R²) with error bars
+    model_stats = df.groupby('Model').agg({
+        'R2_mean': 'mean',
+        'R2_std': lambda x: (x**2).mean()**0.5  # RMS of std across elements
+    }).sort_values('R2_mean', ascending=False)
     
-    plt.figure(figsize=(10, max(6, len(avg_r2) * 0.3)))
-    avg_r2.plot(kind='barh', color='steelblue')
-    plt.title('R² Médio por Modelo', fontsize=14, weight='bold')
-    plt.xlabel('R² Médio')
+    plt.figure(figsize=(10, max(6, len(model_stats) * 0.3)))
+    plt.barh(range(len(model_stats)), model_stats['R2_mean'], 
+             xerr=model_stats['R2_std'], color='steelblue', alpha=0.8,
+             error_kw={'elinewidth': 2, 'capsize': 5})
+    plt.yticks(range(len(model_stats)), model_stats.index)
+    plt.title('R² Médio por Modelo (com desvio padrão)', fontsize=14, weight='bold')
+    plt.xlabel('R² Médio (5-fold CV)')
     plt.ylabel('Modelo')
     plt.grid(True, alpha=0.3, axis='x')
     plt.tight_layout()
@@ -87,12 +93,14 @@ def create_comparison_plots(df, output_dir='./comparison'):
     
     # 4. Ranking table
     ranking = df.groupby('Model').agg({
-        'R2': ['mean', 'std', 'min', 'max'],
-        'MAE': 'mean',
-        'RMSE': 'mean'
+        'R2_mean': ['mean', 'std', 'min', 'max'],
+        'R2_std': 'mean',
+        'MAE_mean': 'mean',
+        'RMSE_mean': 'mean'
     }).round(4)
     
-    ranking.columns = ['R2_mean', 'R2_std', 'R2_min', 'R2_max', 'MAE_mean', 'RMSE_mean']
+    ranking.columns = ['R2_mean', 'R2_between_elements_std', 'R2_min', 'R2_max', 
+                       'R2_CV_std_avg', 'MAE_mean', 'RMSE_mean']
     ranking = ranking.sort_values('R2_mean', ascending=False)
     
     return ranking
@@ -146,8 +154,8 @@ def main():
     print("\n" + "="*60)
     print("BEST MODEL BY ELEMENT")
     print("="*60)
-    best_by_element = df.loc[df.groupby('Elemento')['R2'].idxmax()]
-    print(best_by_element[['Elemento', 'Model', 'R2', 'MAE']].to_string(index=False))
+    best_by_element = df.loc[df.groupby('Elemento')['R2_mean'].idxmax()]
+    print(best_by_element[['Elemento', 'Model', 'R2_mean', 'R2_std', 'MAE_mean']].to_string(index=False))
     print("="*60)
     
     print(f"\n✅ Comparação concluída! Resultados em: {args.plots_dir}")

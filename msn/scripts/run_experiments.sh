@@ -36,7 +36,7 @@ DO_VISUALIZATION=1   # Generate visualizations
 DO_REGRESSION=1      # Run regressions
 
 # Specific model (leave empty to process all)
-SPECIFIC_MODEL="proto20_embed64_encoder_hsi_mr_50_depth12_nH16"    # Ex: "proto11_embed32_encoder_hsi"
+SPECIFIC_MODEL="proto20_embed64_encoder_vanilla_mr_75_depth12_nH16"    # Ex: "proto11_embed32_encoder_hsi"
 
 # ============================================================================
 # FUNCTIONS

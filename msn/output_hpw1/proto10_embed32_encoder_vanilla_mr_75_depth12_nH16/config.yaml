@@ -1,0 +1,56 @@
+alpha_ema: 0.996
+attn_drop_rate: 0.0
+batch_size: 512
+bwpe: false
+data_root: ./../../hyperview1/pca16_resized_32/train/
+depth: 12
+drop_path_rate: 0.0
+drop_rate: 0.0
+embed_dim: 32
+encoder_type: vanilla
+epoch_stop_prototype: 100
+final_lr: 1.0e-06
+final_weight_decay: 0.05
+focal_crop_scale:
+- 0.5
+- 0.6
+focal_size:
+- 16
+- 16
+- 16
+focal_views: 5
+in_chans: 1
+lambda_reg: 0.5
+learning_rate: 0.001
+mask_ratio: 0.75
+mlp_ratio: 4.0
+num_epochs: 200
+num_heads: 16
+num_prototipos: 10
+num_workers: 8
+output_dir: ./output_hpw1/proto10_embed32_encoder_vanilla_mr_75_depth12_nH16
+patch_size:
+- 4
+- 4
+- 16
+pin_memory: true
+pooling_type: gated
+project_name: hsi-msn
+rand_crop_scale:
+- 0.8
+- 1.0
+rand_size:
+- 32
+- 32
+- 16
+rand_views: 5
+resume_from: null
+save_freq_epochs: 50
+shuffle: true
+spectral_jitter_strength: 0.1
+temp_anchor: 0.1
+temp_target: 0.025
+trunc_init: true
+use_sinkhorn: true
+warmup_epochs: 5
+weight_decay: 0.04

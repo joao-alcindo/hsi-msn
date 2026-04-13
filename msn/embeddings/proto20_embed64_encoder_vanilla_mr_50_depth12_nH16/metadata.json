@@ -1,14 +1,14 @@
 {
   "model_name": "proto20_embed64_encoder_vanilla_mr_50_depth12_nH16",
   "checkpoint": "min_loss_checkpoint.pth",
-  "epoch": 150,
+  "epoch": 163,
   "num_samples": 1876,
   "embed_dim": 64,
   "num_prototypes": 20,
   "config": {
     "alpha_ema": 0.996,
     "attn_drop_rate": 0.0,
-    "batch_size": 512,
+    "batch_size": 256,
     "bwpe": false,
     "data_root": "./../hsi_airborne/pca/",
     "depth": 12,
@@ -40,8 +40,8 @@
     "num_workers": 8,
     "output_dir": "./output/proto20_embed64_encoder_vanilla_mr_50_depth12_nH16",
     "patch_size": [
-      5,
-      5,
+      2,
+      2,
       32
     ],
     "pin_memory": true,

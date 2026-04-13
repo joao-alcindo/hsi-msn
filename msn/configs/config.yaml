@@ -1,7 +1,7 @@
 # Configurações gerais do projeto
 project_name: hsi-msn
 output_dir: ./output
-data_root: "./../hsi_airborne/pca/"
+data_root: "./../hsi_airborne/pca_0/"
 
 resume_from: null # Pode ser 'last' para continuar do último checkpoint ou null para começar do zero.
 
@@ -40,7 +40,7 @@ trunc_init: True
 
 # Configurações específicas da MSN
 num_prototipos: 20
-mask_ratio: 0.5 # Porcentagem de patches mascarados para as visões âncora
+mask_ratio: 0.75 # Porcentagem de patches mascarados para as visões âncora
 rand_views: 5 # Número de visões âncora (e.g., uma aleatória e uma focal)
 focal_views: 5 # Parâmetro adicionado para consistência com o train.py
 
@@ -54,5 +54,7 @@ spectral_jitter_strength: 0.1    # Intensidade da perturbação espectral
 
 bwpe : False   # Usar Embedding de Patch em Blocos (Blockwise Patch Embedding)
 encoder_type: hsi  # Tipo de codificador: 'hsi' ou 'spec'
+
+pooling_type: 'mean'
 
 shuffle: True

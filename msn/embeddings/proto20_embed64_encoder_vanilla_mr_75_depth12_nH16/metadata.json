@@ -1,16 +1,16 @@
 {
   "model_name": "proto20_embed64_encoder_vanilla_mr_75_depth12_nH16",
   "checkpoint": "min_loss_checkpoint.pth",
-  "epoch": 118,
+  "epoch": 18,
   "num_samples": 1876,
   "embed_dim": 64,
   "num_prototypes": 20,
   "config": {
     "alpha_ema": 0.996,
     "attn_drop_rate": 0.0,
-    "batch_size": 512,
+    "batch_size": 256,
     "bwpe": false,
-    "data_root": "./../hsi_airborne/pca/",
+    "data_root": "./../hsi_airborne/pca_0/",
     "depth": 12,
     "drop_path_rate": 0.0,
     "drop_rate": 0.0,
@@ -45,6 +45,7 @@
       32
     ],
     "pin_memory": true,
+    "pooling_type": "gated",
     "project_name": "hsi-msn",
     "rand_crop_scale": [
       0.8,

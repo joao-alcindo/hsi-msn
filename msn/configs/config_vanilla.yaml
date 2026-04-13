@@ -27,7 +27,7 @@ lambda_reg: 1
 # Tamanhos das imagens de entrada e patches
 rand_size: [20, 20, 32]
 focal_size: [10, 10, 32]
-patch_size: [5, 5, 32]
+patch_size: [2, 2, 32]
 in_chans: 1 # Número de canais de entrada (1 para HSI)
 embed_dim: 32 # Tamanho da dimensão do embedding
 depth: 12 # Número de blocos do Transformer
@@ -40,7 +40,7 @@ trunc_init: True
 
 # Configurações específicas da MSN
 num_prototipos: 11
-mask_ratio: 0.25 # Porcentagem de patches mascarados para as visões âncora
+mask_ratio: 0.75 # Porcentagem de patches mascarados para as visões âncora
 rand_views: 5 # Número de visões âncora (e.g., uma aleatória e uma focal)
 focal_views: 5 # Parâmetro adicionado para consistência com o train.py
 

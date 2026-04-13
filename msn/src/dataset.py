@@ -88,16 +88,16 @@ def make_transforms(params):
     rand_transform = v2.Compose([
         v2.RandomResizedCrop(params['rand_size'][:1], scale=params['rand_crop_scale']),
         v2.ToDtype(torch.float32, scale=True),
-        #SpectralJitter(intensity=params['spectral_jitter_strength']),
-        RandomSimetry()
-        #Clip(),
+        SpectralJitter(intensity=params['spectral_jitter_strength']),
+        RandomSimetry(),
+        #Clip()
     ])
     
     focal_transform = v2.Compose([
         v2.RandomResizedCrop(params['focal_size'][:1], scale=params['focal_crop_scale']),
-        v2.ToDtype(torch.float32, scale=True)
-        #SpectralJitter(intensity=params['spectral_jitter_strength']),
-        #Clip(),
+        v2.ToDtype(torch.float32, scale=True),
+        SpectralJitter(intensity=params['spectral_jitter_strength']),
+        #Clip()
     ])
     
     transform = MultiViewTransform(
