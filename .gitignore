@@ -5,8 +5,10 @@ hsi_airborne/
 
 msn/src/__pycache__/
 
-msn/output/
+msn/output*/
 msn/*.png
+downstream/
+embeddings/
 
 links.txt
 

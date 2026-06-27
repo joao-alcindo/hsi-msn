@@ -6,7 +6,7 @@ import torch.nn.functional as F
 
 # --- Algoritmo Sinkhorn-Knopp ---
 @torch.no_grad()
-def sinkhorn(logits: torch.Tensor, epsilon: float = 0.05, num_itr: int = 1):
+def sinkhorn(logits: torch.Tensor, epsilon: float = 0.05, num_itr: int = 3):
     """
     Aplica o algoritmo Sinkhorn-Knopp para obter uma matriz de atribuição balanceada.
 
