@@ -1,7 +1,7 @@
 """
 Generate PCA-reduced HSI-airborne data for the PCA-components ablation, using
 INDEPENDENT (direct) fits per component count -- exactly matching the recipe
-that produced pca_0 (notebooks/'processing_hyperview2 copy').
+that produced pca_0 (notebooks/processing_hyperview2_v2.ipynb).
 
 For each N, a separate whitened IncrementalPCA(n_components=N) is fit
 incrementally (one partial_fit per image over its 400 pixels) and used to
