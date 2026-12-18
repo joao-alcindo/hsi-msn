@@ -1,17 +1,37 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# ---- Dados (grandes, não versionar) ----
 hsi_airborne.zip
+data/hsi_airborne/
+*.npy
 
-hsi_airborne/data.npy
-hsi_airborne/
-
-msn/src/__pycache__/
-
+# ---- Checkpoints / saídas de treino ----
+*.pth
+*.pt
 msn/output*/
 msn/*.png
+msn/src/log/
+msn/configs/**/_*.yaml
+best_model_backup/
+
+# ---- Artefatos gerados pelo pipeline (reproduzíveis via scripts/) ----
 downstream/
+downstream_*/
 embeddings/
 
-links.txt
-
+# ---- Logs ----
 *.out
-*.log   
+*.log
+nohup.out
 
+# ---- Local / editor ----
+links.txt
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store

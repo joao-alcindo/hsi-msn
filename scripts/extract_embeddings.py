@@ -17,8 +17,9 @@ import json
 from tqdm import tqdm
 from types import SimpleNamespace
 
-# Add root directory to path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Add the 'msn' directory to path so 'src' package is importable
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(_PROJECT_ROOT, 'msn'))
 
 from src.hsi_msn import MSNModel
 from src.dataset import init_data
@@ -38,7 +39,7 @@ def extract_embeddings_from_model(model_name, output_base='./embeddings', checkp
     print(f"{'='*60}")
     
     # Paths
-    model_folder = os.path.join('output', model_name)
+    model_folder = os.path.join('msn', 'output', model_name)
     config_path = os.path.join(model_folder, 'config.yaml')
     checkpoint_path = os.path.join(model_folder, checkpoint_name)
     
@@ -137,7 +138,7 @@ def extract_embeddings_from_model(model_name, output_base='./embeddings', checkp
         json.dump(metadata, f, indent=2)
     
     # Load and save ground truth (if it exists)
-    gt_path = './../train_gt.csv'
+    gt_path = os.path.join('data', 'train_gt.csv')
     if os.path.exists(gt_path):
         train_gt = pd.read_csv(gt_path)
         train_gt = train_gt.iloc[:len(embeddings)]
@@ -165,7 +166,7 @@ def main():
     
     # Process models
     if args.all:
-        output_dir = './output'
+        output_dir = os.path.join('msn', 'output')
         if not os.path.exists(output_dir):
             print(f"❌ Folder {output_dir} not found!")
             return

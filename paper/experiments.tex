@@ -1,0 +1,533 @@
+% =====================================================================
+%  Chapter 5 — Experiments
+%  HyperspectralMSN: Cluster-Guided Latent Representations for Soil
+%  Parameter Estimation
+%
+%  PACKAGE REQUIREMENTS (add to your preamble if not already present):
+%    \usepackage{graphicx}   % figures
+%    \usepackage{booktabs}   % \toprule \midrule \bottomrule
+%    \usepackage{multirow}   % grouped ablation rows
+%    \usepackage{siunitx}    % (optional) aligned decimals in tables
+%
+%  ---------------------------------------------------------------------
+%  AUTHOR ACTION ITEMS (differences between this draft and the old scaffold):
+%
+%  (1) REGRESSOR = XGBoost, not Random Forest.  Every reported number comes
+%      from the XGBoost probe (200 trees, depth 5, lr 0.05, 5-fold CV, seed 42).
+%      Your method chapter still says "Random Forest" — reconcile the two.
+%
+%  (2) MAIN MODEL = K = 32 prototypes (best in the ablation, Table 5.5).
+%      The cluster / SAM analysis (Sec. 5.3, Table 5.3) was produced with a
+%      K = 15 model.  Either (a) regenerate the cluster analysis for K = 32,
+%      or (b) state explicitly that the qualitative cluster study uses a
+%      K = 15 variant.  Search "TODO(K)" below.
+%
+%  (3) PCA-components ablation (Table 5.6): only the 16-component row is final
+%      at the time of writing; the 32/64/128/430 rows are marked \pending and
+%      must be filled once those runs complete.  Search "TODO(pca)".
+%  ---------------------------------------------------------------------
+%
+%  Forward labels defined here (referenced from Chapter 4):
+%    chap:experiments
+% =====================================================================
+
+% Placeholder macro for not-yet-available numbers; remove once filled.
+\providecommand{\pending}{\textit{--}}
+
+\chapter{Experiments}
+\label{chap:experiments}
+
+This chapter evaluates HyperspectralMSN on the airborne hyperspectral data of
+the HYPERVIEW~2 benchmark. Section~\ref{sec:exp-dataset} describes the
+dataset, Section~\ref{sec:exp-setup} the implementation details and evaluation
+metrics, Section~\ref{sec:exp-cluster} the structure and physical consistency
+of the learned latent space, and Section~\ref{sec:exp-regression} the
+downstream soil-parameter regression results, including a comparison with the
+state of the art and a set of ablation studies.
+
+% =====================================================================
+\section{Dataset}
+\label{sec:exp-dataset}
+% =====================================================================
+
+We evaluate the framework on the airborne hyperspectral component of the
+HYPERVIEW~2 benchmark, focusing exclusively on the HySpex VS-725 sensor data
+on account of its superior spectral fidelity relative to the satellite
+modalities. The imagery was acquired from an altitude of $2760$~m and
+comprises $430$ spectral bands spanning $414$--$2357$~nm. The dataset contains
+$1\,876$ images of agricultural fields, originally designated as the training
+set of the challenge.
+
+As illustrated in Figure~\ref{fig:dataset-example}, each image is accompanied
+by a binary soil mask that isolates the relevant agricultural pixels and is
+paired with image-level ground-truth labels obtained from laboratory analysis.
+These labels give the concentrations of six soil parameters: Boron~(B),
+Copper~(Cu), Zinc~(Zn), Iron~(Fe), Sulphur~(S) and Manganese~(Mn). Because the
+high-resolution airborne modality is available only for this subset, the full
+corpus of $1\,876$ images is used both for self-supervised pre-training and
+for the downstream regression.
+
+\begin{figure}[t]
+  \centering
+  % TODO(author): replace the placeholder box with the real figure, e.g.
+  % \includegraphics[width=0.8\linewidth]{figures/dataset_example.pdf}
+  \fbox{\parbox[c][4.5cm][c]{0.8\linewidth}{\centering\itshape
+    [Figure placeholder] Example HYPERVIEW~2 sample: airborne hyperspectral
+    imagery, the corresponding binary soil mask, and the associated
+    ground-truth soil-parameter concentrations.}}
+  \caption{An example from the HYPERVIEW~2 dataset. Each sample comprises the
+  airborne hyperspectral imagery, the binary soil mask used to isolate
+  agricultural pixels, and the associated ground-truth concentrations for the
+  target soil parameters.}
+  \label{fig:dataset-example}
+\end{figure}
+
+% =====================================================================
+\section{Experimental Setup}
+\label{sec:exp-setup}
+% =====================================================================
+
+\subsection{Implementation Details}
+\label{subsec:exp-impl}
+
+Table~\ref{tab:hyperparams} summarises the main configuration of the
+pre-processing pipeline, the Hyperspectral Masked Siamese Network and the
+downstream regressor, corresponding to the best-performing model identified in
+the ablation study of Section~\ref{subsec:exp-ablation}. The notation follows
+Chapter~\ref{chap:method}. Each raw $20\times20\times430$ patch is reduced
+along the spectral axis with a whitened incremental PCA; unless stated
+otherwise, $T=32$ components are retained. The encoder is a
+Vision-Transformer with gated attention pooling, pre-trained for $200$ epochs
+with AdamW. Downstream, the frozen embeddings are evaluated with a gradient
+boosted-tree regressor (XGBoost) under $5$-fold cross-validation.
+
+All experiments were run on a single workstation equipped with an Intel Xeon
+w3-2435 CPU ($8$ cores / $16$ threads), $128$\,GB of RAM and one NVIDIA RTX
+A4000 GPU ($16$\,GB VRAM), under Ubuntu 22.04 LTS. The models were implemented
+in PyTorch~2.8 (CUDA~12.8, cuDNN~9.1), and the downstream regressor used
+XGBoost~3.1. Self-supervised pre-training was performed on the GPU, while the
+gradient-boosted-tree regression was run on the CPU.
+
+\begin{table}[t]
+  \centering
+  \caption{Main hyperparameters of HyperspectralMSN (best configuration).}
+  \label{tab:hyperparams}
+  \begin{tabular}{lll}
+    \toprule
+    Stage & Symbol & Value \\
+    \midrule
+    Input grid                 & $H \times W$        & $20 \times 20$ \\
+    Spectral bands             & $B$                 & $430$ \\
+    Retained PCA components    & $T$                 & $32$ \\
+    Patch size (spatial)       & $p$                 & $5 \times 5$ \\
+    Embedding dimension        & $D$                 & $64$ \\
+    Transformer blocks         & $L$                 & $12$ \\
+    Attention heads            & $n_h$               & $16$ \\
+    Number of prototypes       & $K$                 & $32$ \\
+    Random anchors             & $A_{\text{rand}}$   & $10$ \\
+    Focal anchors              & $A_{\text{focal}}$  & $10$ \\
+    Masking ratio              & $\rho$              & $0.75$ \\
+    Anchor temperature         & $\tau$              & $0.1$ \\
+    Target temperature         & $\tau^{+}$          & $0.025$ \\
+    Momentum coefficient       & $m$                 & $0.996$ \\
+    ME-MAX weight              & $\lambda$           & $1.0$ \\
+    Optimiser                  & ---                 & AdamW \\
+    Pre-training epochs        & ---                 & $200$ \\
+    Learning rate              & ---                 & $10^{-3}$ \\
+    Weight decay               & ---                 & $0.05$ \\
+    Downstream regressor       & ---                 & XGBoost ($200$ trees, depth $5$) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Evaluation Metrics}
+\label{subsec:exp-metrics}
+
+Regression performance is reported with standard error metrics. For a target
+parameter with ground-truth values $y_i$, predictions $\hat{y}_i$ and mean
+$\bar{y}$ over $n$ fields, the root-mean-square error, mean absolute error and
+coefficient of determination are
+%
+\begin{equation}
+  \text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2},
+  \qquad
+  \text{MAE} = \frac{1}{n}\sum_{i=1}^{n}\lvert y_i - \hat{y}_i \rvert,
+  \label{eq:rmse-mae}
+\end{equation}
+%
+\begin{equation}
+  R^2 = 1 - \frac{\sum_{i=1}^{n}(y_i - \hat{y}_i)^2}
+                 {\sum_{i=1}^{n}(y_i - \bar{y})^2}.
+  \label{eq:r2}
+\end{equation}
+%
+To place the results on the scale of the official challenge, we additionally
+report the HYPERVIEW score. It averages, over the $P=6$ soil parameters, the
+mean-squared error of the model normalised by that of a trivial baseline that
+predicts the training-set mean $\bar{y}_p$ for every field:
+%
+\begin{equation}
+  \text{HV} = \frac{1}{P}\sum_{p=1}^{P}
+    \frac{\sum_{i}(y_{p,i}-\hat{y}_{p,i})^2}
+         {\sum_{i}(y_{p,i}-\bar{y}_{p})^2}.
+  \label{eq:hyperview}
+\end{equation}
+%
+By construction the trivial baseline attains $\text{HV}=1$; values below one
+indicate a model that outperforms the mean predictor, and lower is better.
+Because the challenge test labels are withheld, all metrics are computed with
+$5$-fold cross-validation (fixed seed) over the $1\,876$ labelled fields, and
+the HYPERVIEW score uses the pooled out-of-fold predictions with a per-fold
+baseline. The structure of the learned latent space is assessed separately
+with the Spectral Angle Mapper, defined in Section~\ref{subsec:exp-sam}.
+
+% =====================================================================
+\section{Latent Representation and Cluster Analysis}
+\label{sec:exp-cluster}
+% =====================================================================
+
+% TODO(K): the cluster analysis below (t-SNE, boxplots, SAM table) was produced
+% with a K = 15 prototype model, whereas the regression model uses K = 32.
+% Regenerate these figures/table for K = 32, or state this explicitly.
+
+A central premise of the cluster-guided framework is that the model can
+autonomously aggregate high-dimensional spectral patches into semantically
+meaningful prototypes without pixel-level annotation. To examine whether these
+prototypes correspond to underlying physical properties, the analysis proceeds
+in two parts: evaluating the cluster assignments against the ground-truth soil
+parameters, and inspecting the intrinsic spectral signatures of each cluster.
+
+The premise rests on the fundamental principle of soil spectroscopy
+(Section~\ref{subsec:bg-spectroscopy}): a soil's reflectance behaves as a
+holistic proxy for its physicochemical composition, so that variations in soil
+properties produce predictable shifts in spectral absorption and overall
+reflectance intensity. By forcing the network to match masked spectral profiles
+to those of their intact counterparts, the model implicitly learns to group
+spectrally---and therefore chemically---analogous samples into cohesive
+clusters.
+
+\subsection{Latent Space Visualisation}
+\label{subsec:exp-tsne}
+
+The structure of the learned representation can be observed by projecting the
+high-dimensional embeddings into two dimensions with t-SNE
+(Figure~\ref{fig:tsne}). Colouring the projection by the ground-truth
+concentrations of Iron and Sulphur reveals that samples with similar parameter
+concentrations occupy adjacent regions of the latent space. Since no chemical
+annotation was available during pre-training, this stratification indicates
+that the masked-modelling objective groups spectrally analogous profiles on
+its own.
+
+\begin{figure}[t]
+  \centering
+  % TODO(author): replace with the two t-SNE panels, e.g.
+  % \includegraphics[width=0.49\linewidth]{figures/tsne_fe.pdf}\hfill
+  % \includegraphics[width=0.49\linewidth]{figures/tsne_s.pdf}
+  \fbox{\parbox[c][5cm][c]{0.9\linewidth}{\centering\itshape
+    [Figure placeholder] t-SNE projection of the learned latent space,
+    coloured by ground-truth (a)~Iron and (b)~Sulphur concentration.}}
+  \caption{t-SNE visualisation of the learned latent space, coloured by the
+  ground-truth concentrations of (a)~Iron and (b)~Sulphur. The stratification
+  suggests that the masked-modelling objective autonomously groups spectrally
+  analogous profiles.}
+  \label{fig:tsne}
+\end{figure}
+
+\subsection{Per-Cluster Parameter Distributions}
+\label{subsec:exp-boxplots}
+
+Examining the distribution of each target variable within the assigned
+prototypes (Figure~\ref{fig:boxplots}) reveals a clear stratification: each
+unsupervised cluster exhibits a distinct concentration profile for the six
+micronutrients. This pattern implies that the learned feature space captures
+underlying variation in soil chemistry, organising samples by spectral
+signature before the regression stage and thereby providing a structured,
+interpretable representation aligned with the expected pedological variation.
+
+\begin{figure}[t]
+  \centering
+  % TODO(author): replace with the per-parameter boxplot/stripplot figure.
+  \fbox{\parbox[c][5.5cm][c]{0.9\linewidth}{\centering\itshape
+    [Figure placeholder] Distribution of each soil parameter
+    (B, Cu, Zn, Fe, S, Mn) across the learned clusters.}}
+  \caption{Distribution of soil-parameter concentrations across the learned
+  spectral clusters. The stratification indicates that the unsupervised latent
+  representations naturally capture variation in the underlying soil
+  chemistry.}
+  \label{fig:boxplots}
+\end{figure}
+
+\subsection{Spectral Purity via the Spectral Angle Mapper}
+\label{subsec:exp-sam}
+
+To quantify the physical consistency and spectral purity of the unsupervised
+clusters, we employ the Spectral Angle Mapper (SAM) metric
+\cite{kruse1993sips}. SAM measures the similarity between two spectral
+signatures by treating them as vectors and computing the angle between them;
+because it depends only on the angle and not on magnitude, it is robust to
+variations in overall illumination and topography, making it well suited to
+isolating differences in chemical composition.
+
+Each hyperspectral patch (initially a $20 \times 20 \times 430$ tensor) is
+first reduced to a single representative $430$-dimensional spectral vector by
+spatial averaging, so that each entry is the mean reflectance of one band over
+the patch. For each cluster, a spectral centroid $\mathbf{c}$ is obtained as
+the mean reflectance vector of its assigned samples, and the angular deviation
+of a sample vector $\mathbf{x}$ from its centroid is
+%
+\begin{equation}
+  \operatorname{SAM}(\mathbf{x}, \mathbf{c})
+  = \arccos\!\left(
+      \frac{\mathbf{x} \cdot \mathbf{c}}
+           {\lVert \mathbf{x} \rVert_2 \, \lVert \mathbf{c} \rVert_2}
+    \right),
+  \label{eq:sam}
+\end{equation}
+%
+where lower values (closer to zero radians) indicate greater similarity in the
+shape of the spectral curves.
+
+% TODO(K): table below corresponds to a K = 15 model — see note at top of section.
+Table~\ref{tab:sam} reports the mean intra-cluster SAM and its standard
+deviation for each of the $K = 15$ prototypes. Several clusters---notably
+C4, C10 and C13---exhibit very low average angular deviations (below
+$0.05$~radians) with minimal variance, indicating a high degree of spectral
+purity and showing that the self-supervised pre-training isolated distinct,
+highly homogeneous soil profiles. Conversely, clusters with higher internal
+variance (for example C0, C11 and C14) likely correspond to more complex,
+mixed or transitional soil compositions. Overall, this analysis confirms that
+the latent representations do not partition the data arbitrarily but enforce a
+physically meaningful grouping in which mathematical similarity translates
+into spectral and pedological consistency.
+
+\begin{table}[t]
+  \centering
+  \caption{Intra-cluster Spectral Angle Mapper (SAM) statistics for the
+  $K = 15$ learned prototypes. Lower mean angular deviation indicates higher
+  spectral purity.}
+  \label{tab:sam}
+  \begin{tabular}{lrrr}
+    \toprule
+    Cluster & Samples & Mean (rad) & Std (rad) \\
+    \midrule
+    C0  & 182 & 0.6342 & 0.8498 \\
+    C1  & 166 & 0.3816 & 0.5999 \\
+    C2  & 122 & 0.7217 & 0.4874 \\
+    C3  & 146 & 0.4275 & 0.4969 \\
+    C4  &  94 & 0.0349 & 0.0206 \\
+    C5  &  80 & 0.6263 & 0.7858 \\
+    C6  & 133 & 0.7856 & 0.3433 \\
+    C7  & 138 & 0.3250 & 0.3761 \\
+    C8  &  80 & 0.1193 & 0.1944 \\
+    C9  & 120 & 0.1695 & 0.3117 \\
+    C10 & 102 & 0.0447 & 0.0315 \\
+    C11 & 135 & 0.8419 & 0.5325 \\
+    C12 & 121 & 0.3178 & 0.5774 \\
+    C13 & 123 & 0.0399 & 0.0243 \\
+    C14 & 134 & 0.8239 & 0.4434 \\
+    \midrule
+    Total & $1\,876$ & & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Soil-Parameter Regression Results}
+\label{sec:exp-regression}
+% =====================================================================
+
+This section reports the downstream regression of the six soil micronutrients
+from the learned representations. The frozen HyperspectralMSN embeddings are
+used as features for an XGBoost regressor, evaluated with $5$-fold
+cross-validation. Section~\ref{subsec:exp-perparam} reports the per-parameter
+performance, Section~\ref{subsec:exp-baselines} compares the proposed
+framework against the state of the art, and Section~\ref{subsec:exp-ablation}
+studies the sensitivity of the model to its main design choices.
+
+\subsection{Per-Parameter Performance}
+\label{subsec:exp-perparam}
+
+Table~\ref{tab:regression} reports the regression accuracy for each soil
+parameter. The model attains an average coefficient of determination of
+$R^2 = 0.561$ and a HYPERVIEW score of $0.438$, comfortably below the trivial
+baseline of $1.0$. Performance is strongest for Boron ($R^2 = 0.679$), Zinc
+($R^2 = 0.621$) and Iron ($R^2 = 0.614$), the parameters whose concentrations
+are most directly reflected in the spectral response. Sulphur ($R^2 = 0.430$)
+and Copper ($R^2 = 0.451$) are the hardest to estimate, consistent with their
+weaker and more indirect spectral signatures. The scatter plots of predicted
+versus measured values in Figure~\ref{fig:scatter} corroborate this ordering.
+
+\begin{table}[t]
+  \centering
+  \caption{Per-parameter regression performance of HyperspectralMSN
+  (frozen embeddings + XGBoost, $5$-fold CV). RMSE and MAE are in the native
+  units of each parameter; HV is the per-parameter HYPERVIEW ratio
+  (lower is better).}
+  \label{tab:regression}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Parameter & RMSE & MAE & $R^2$ & HV \\
+    \midrule
+    Boron (B)      & 0.133  & 0.100  & 0.679 & 0.321 \\
+    Copper (Cu)    & 0.335  & 0.246  & 0.451 & 0.546 \\
+    Zinc (Zn)      & 1.247  & 0.860  & 0.621 & 0.378 \\
+    Iron (Fe)      & 36.80  & 25.32  & 0.614 & 0.385 \\
+    Sulphur (S)    & 9.738  & 6.553  & 0.430 & 0.571 \\
+    Manganese (Mn) & 14.21  & 10.47  & 0.570 & 0.430 \\
+    \midrule
+    Average        & 10.41  & 7.259  & 0.561 & 0.438 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/scatter_msn_2x3.pdf}\\[0.3em]
+  {\small (a) HyperspectralMSN (ours)}\\[1.0em]
+  \includegraphics[width=0.95\textwidth]{figures/scatter_sota_2x3.pdf}\\[0.3em]
+  {\small (b) EagleEyes}
+  \caption{True versus predicted soil-parameter values (pooled out-of-fold,
+  $5$-fold CV) for (a)~HyperspectralMSN (ours) and (b)~the EagleEyes
+  hand-crafted baseline. Each panel shows one soil parameter and the dashed
+  line marks the identity; the corresponding $R^2$ values are reported in
+  Table~\ref{tab:regression}.}
+  \label{fig:scatter}
+\end{figure*}
+
+\subsection{Comparison with the State of the Art}
+\label{subsec:exp-baselines}
+
+Table~\ref{tab:baselines} compares HyperspectralMSN with the EagleEyes
+method~\cite{nalepa2024estimating}, which relies on an extensive hand-crafted
+feature pipeline (spectral-curve statistics together with singular-value,
+wavelet, Fourier and derivative descriptors, $7\,141$ features in total)
+followed by the same gradient-boosted regressor. To ensure a fair comparison,
+both methods are evaluated with the identical cross-validation folds and the
+same XGBoost configuration, so that the only difference is the input
+representation.
+
+HyperspectralMSN attains the better HYPERVIEW score ($0.438$ vs.\ $0.447$) and
+the better average $R^2$ ($0.561$ vs.\ $0.552$), outperforming the hand-crafted
+baseline on four of the six parameters (Cu, Fe, S, Mn) while remaining
+competitive on the two spectrally-dominant parameters (B, Zn) where EagleEyes
+retains a small edge. Notably, the proposed representation achieves this with a
+$64$-dimensional self-supervised embedding, roughly two orders of magnitude
+more compact than the $7\,141$-dimensional hand-crafted feature vector, and
+without any manual feature engineering.
+
+\begin{table}[t]
+  \centering
+  \caption{Comparison with baseline methods on the HYPERVIEW~2 airborne
+  benchmark ($5$-fold CV). HV is the HYPERVIEW score (lower is better);
+  $R^2$ is the mean over the six parameters (higher is better).}
+  \label{tab:baselines}
+  \begin{tabular}{lcc}
+    \toprule
+    Method & HV\,$\downarrow$ & $R^2$\,$\uparrow$ \\
+    \midrule
+    EagleEyes \cite{nalepa2024estimating}              & 0.447 & 0.552 \\
+    Clustering + pseudolabels \cite{wijata2026getting} & \pending & \pending \\ % TODO(author)
+    HyperspectralMSN (ours)                            & \textbf{0.438} & \textbf{0.561} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Ablation Studies}
+\label{subsec:exp-ablation}
+
+We assess the sensitivity of the framework to its main design choices in two
+studies. The first (Table~\ref{tab:ablation-arch}) varies the architectural
+hyperparameters of the encoder and the self-supervised objective; the second
+(Table~\ref{tab:ablation-pca}) varies the number of retained spectral (PCA)
+components at the input. Both studies follow a greedy, one-factor-at-a-time
+protocol: each axis is swept while the remaining factors are held at the
+selected configuration, which is then fixed before moving to the next axis.
+All cells are evaluated with the identical folds, so the comparison is
+controlled.
+
+\paragraph{Architecture.}
+Table~\ref{tab:ablation-arch} shows that the selected configuration
+($K=32$, $D=64$, $L=12$, $n_h=16$, $\rho=0.75$) is optimal on every axis, and
+that the HYPERVIEW score and $R^2$ agree on every winner, which supports the
+robustness of the choice. The most sensitive factor is the embedding
+dimension: enlarging it to $256$ degrades performance markedly
+($R^2$ from $0.561$ to $0.437$), indicating that a compact latent space
+generalises better on this modestly-sized dataset, whereas the number of
+prototypes and the masking ratio have a milder effect.
+
+\begin{table}[t]
+  \centering
+  \caption{Architecture ablation (greedy: one axis varied at a time, the other
+  factors fixed at the selected value shown in \textbf{bold}).
+  HV\,$\downarrow$, $R^2$\,$\uparrow$.}
+  \label{tab:ablation-arch}
+  \begin{tabular}{llcc}
+    \toprule
+    Axis & Value & HV\,$\downarrow$ & $R^2$\,$\uparrow$ \\
+    \midrule
+    \multirow{4}{*}{Prototypes $K$}
+     & 10 & 0.453 & 0.546 \\
+     & 15 & 0.458 & 0.540 \\
+     & 20 & 0.455 & 0.544 \\
+     & \textbf{32} & \textbf{0.438} & \textbf{0.561} \\
+    \midrule
+    \multirow{4}{*}{Embed dim $D$}
+     & 32  & 0.467 & 0.532 \\
+     & \textbf{64}  & \textbf{0.438} & \textbf{0.561} \\
+     & 128 & 0.452 & 0.547 \\
+     & 256 & 0.562 & 0.437 \\
+    \midrule
+    \multirow{2}{*}{Depth $L$}
+     & 8  & 0.457 & 0.541 \\
+     & \textbf{12} & \textbf{0.438} & \textbf{0.561} \\
+    \midrule
+    \multirow{3}{*}{Att.\ heads $n_h$}
+     & 4  & 0.455 & 0.545 \\
+     & 8  & 0.452 & 0.548 \\
+     & \textbf{16} & \textbf{0.438} & \textbf{0.561} \\
+    \midrule
+    \multirow{3}{*}{Mask ratio $\rho$}
+     & 0.25 & 0.454 & 0.545 \\
+     & 0.50 & 0.456 & 0.544 \\
+     & \textbf{0.75} & \textbf{0.438} & \textbf{0.561} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Number of spectral components.}
+Table~\ref{tab:ablation-pca} varies the number of PCA components retained at
+the input. The components $16$--$128$ are nested whitened principal components,
+while the $430$-component setting uses the full raw spectrum without reduction.
+Performance peaks at $T = 32$ components ($R^2 = 0.561$, $\text{HV} = 0.438$).
+Retaining only $16$ components is insufficient ($R^2 = 0.523$), confirming that
+the leading components alone do not capture enough of the discriminative
+spectral variation, whereas adding further components beyond $32$ ($64$ and
+$128$) slightly degrades performance and yields no benefit. Feeding the full
+$430$-band raw spectrum is markedly worse ($R^2 = 0.469$), indicating that the
+whitened PCA reduction not only compresses the input but also suppresses the
+noise and inter-band redundancy that would otherwise hinder the self-supervised
+encoder.
+
+\begin{table}[t]
+  \centering
+  \caption{Input spectral-components ablation (encoder fixed at the selected
+  configuration). Components $16$--$128$ are nested whitened PCA; $430$ is the
+  full raw spectrum. HV\,$\downarrow$, $R^2$\,$\uparrow$.}
+  \label{tab:ablation-pca}
+  \begin{tabular}{lcc}
+    \toprule
+    Components $T$ & HV\,$\downarrow$ & $R^2$\,$\uparrow$ \\
+    \midrule
+    16                 & 0.476 & 0.523 \\
+    \textbf{32}        & \textbf{0.438} & \textbf{0.561} \\
+    64                 & 0.457 & 0.543 \\
+    128                & 0.456 & 0.543 \\
+    430 (raw)          & 0.530 & 0.469 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% TODO(author): closing discussion — summarise which parameters are predicted
+% most/least accurately and why, the benefit of the cluster-guided
+% representation over hand-crafted features, and the practical implication of
+% the compact 64-d embedding.

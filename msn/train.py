@@ -225,6 +225,6 @@ def main(config_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Treinamento de modelo MSN.")
-    parser.add_argument("--config", type=str, default="config.yaml", help="Caminho para o arquivo de configuração YAML.")
+    parser.add_argument("--config", type=str, default="msn/configs/vanilla/config_p15_d64.yaml", help="Caminho para o arquivo de configuração YAML.")
     args = parser.parse_args()
     main(args.config)

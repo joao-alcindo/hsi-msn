@@ -87,7 +87,9 @@ def train_and_evaluate_xgboost(embeddings, targets, elementos=['B', 'Cu', 'Zn', 
         # Store all predictions
         all_y_true = []
         all_y_pred = []
-        
+        all_y_base = []          # trivial baseline = train-fold mean (HYPERVIEW)
+        fold_hv_ratios = []      # per-fold MSE_model / MSE_baseline
+
         y_full = targets[elemento].values
         
         # K-Fold Cross-Validation
@@ -116,19 +118,28 @@ def train_and_evaluate_xgboost(embeddings, targets, elementos=['B', 'Cu', 'Zn', 
             )
             
             preds = model.predict(E_val)
-            
+
+            # Trivial HYPERVIEW baseline: predict the train-fold mean
+            base_pred = np.full_like(y_val, np.mean(y_train), dtype=float)
+
             # Calculate metrics for this fold
             r2 = r2_score(y_val, preds)
             mae = mean_absolute_error(y_val, preds)
             rmse = np.sqrt(mean_squared_error(y_val, preds))
-            
+
             fold_r2_scores.append(r2)
             fold_mae_scores.append(mae)
             fold_rmse_scores.append(rmse)
-            
+
+            # Per-fold HYPERVIEW ratio (for a variability estimate)
+            mse_model_fold = mean_squared_error(y_val, preds)
+            mse_base_fold = mean_squared_error(y_val, base_pred)
+            fold_hv_ratios.append(mse_model_fold / mse_base_fold)
+
             # Store predictions
             all_y_true.extend(y_val)
             all_y_pred.extend(preds)
+            all_y_base.extend(base_pred)
         
         # Calculate mean and std across folds
         r2_mean = np.mean(fold_r2_scores)
@@ -137,16 +148,33 @@ def train_and_evaluate_xgboost(embeddings, targets, elementos=['B', 'Cu', 'Zn', 
         mae_std = np.std(fold_mae_scores)
         rmse_mean = np.mean(fold_rmse_scores)
         rmse_std = np.std(fold_rmse_scores)
-        
-        results.append([elemento, r2_mean, r2_std, mae_mean, mae_std, rmse_mean, rmse_std])
+
+        # HYPERVIEW score (pooled out-of-fold): MSE_model / MSE_baseline over
+        # every sample (each predicted once, in its held-out fold). This mirrors
+        # the official "entire test set" ratio. Lower is better; baseline = 1.0.
+        all_y_true = np.array(all_y_true)
+        all_y_pred = np.array(all_y_pred)
+        all_y_base = np.array(all_y_base)
+        mse_model = np.mean((all_y_true - all_y_pred) ** 2)
+        mse_base = np.mean((all_y_true - all_y_base) ** 2)
+        hv_score = mse_model / mse_base
+        hv_score_std = np.std(fold_hv_ratios)
+
+        results.append([elemento, r2_mean, r2_std, mae_mean, mae_std,
+                        rmse_mean, rmse_std, hv_score, hv_score_std])
         predictions_dict[elemento] = {
-            'y_true': np.array(all_y_true),
-            'y_pred': np.array(all_y_pred)
+            'y_true': all_y_true,
+            'y_pred': all_y_pred
         }
-        
-        print(f"R²={r2_mean:.4f}±{r2_std:.4f}")
-    
-    results_df = pd.DataFrame(results, columns=['Elemento', 'R2_mean', 'R2_std', 'MAE_mean', 'MAE_std', 'RMSE_mean', 'RMSE_std'])
+
+        print(f"R²={r2_mean:.4f}±{r2_std:.4f}  HV={hv_score:.4f}")
+
+    results_df = pd.DataFrame(results, columns=['Elemento', 'R2_mean', 'R2_std',
+                                                'MAE_mean', 'MAE_std', 'RMSE_mean', 'RMSE_std',
+                                                'HV_score', 'HV_score_std'])
+    # Final HYPERVIEW score = mean of per-element ratios (the challenge metric)
+    final_hv = results_df['HV_score'].mean()
+    print(f"  → HYPERVIEW score (mean of 6 elements): {final_hv:.4f}")
     return results_df, predictions_dict
 
 

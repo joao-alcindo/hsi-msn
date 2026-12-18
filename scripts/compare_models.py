@@ -92,17 +92,24 @@ def create_comparison_plots(df, output_dir='./comparison'):
     print(f"✓ Gráfico de barras salvo")
     
     # 4. Ranking table
-    ranking = df.groupby('Model').agg({
+    agg = {
         'R2_mean': ['mean', 'std', 'min', 'max'],
         'R2_std': 'mean',
         'MAE_mean': 'mean',
         'RMSE_mean': 'mean'
-    }).round(4)
-    
-    ranking.columns = ['R2_mean', 'R2_between_elements_std', 'R2_min', 'R2_max', 
-                       'R2_CV_std_avg', 'MAE_mean', 'RMSE_mean']
+    }
+    cols = ['R2_mean', 'R2_between_elements_std', 'R2_min', 'R2_max',
+            'R2_CV_std_avg', 'MAE_mean', 'RMSE_mean']
+    # HYPERVIEW score: final score = mean of per-element MSE_model/MSE_baseline
+    has_hv = 'HV_score' in df.columns
+    if has_hv:
+        agg['HV_score'] = 'mean'
+        cols.append('HYPERVIEW_score')
+
+    ranking = df.groupby('Model').agg(agg).round(4)
+    ranking.columns = cols
     ranking = ranking.sort_values('R2_mean', ascending=False)
-    
+
     return ranking
 
 

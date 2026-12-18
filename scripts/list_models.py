@@ -33,7 +33,7 @@ def check_model_status(model_name):
     }
     
     # Check training
-    model_path = os.path.join('output', model_name)
+    model_path = os.path.join('msn', 'output', model_name)
     if os.path.exists(model_path):
         status['trained'] = True
         
@@ -71,7 +71,7 @@ def check_model_status(model_name):
 
 def get_checkpoint_info(model_name):
     """Return information about available checkpoints."""
-    model_path = os.path.join('output', model_name)
+    model_path = os.path.join('msn', 'output', model_name)
     if not os.path.exists(model_path):
         return []
     
@@ -96,7 +96,7 @@ def main():
     print("="*80 + "\n")
     
     # List models
-    output_dir = './output'
+    output_dir = os.path.join('msn', 'output')
     if not os.path.exists(output_dir):
         print("❌ Diretório 'output/' não encontrado!")
         return

@@ -1,0 +1,56 @@
+project_name: hsi-msn
+output_dir: ./msn/output
+data_root: ./data/hsi_airborne/pca_32/
+resume_from: null
+num_epochs: 200
+batch_size: 256
+learning_rate: 0.001
+weight_decay: 0.05
+warmup_epochs: 10
+final_lr: 1.0e-06
+final_weight_decay: 0.05
+alpha_ema: 0.996
+save_freq_epochs: 50
+epoch_stop_prototype: 100
+use_sinkhorn: true
+temp_anchor: 0.1
+temp_target: 0.025
+lambda_reg: 1
+rand_size:
+- 20
+- 20
+- 32
+focal_size:
+- 10
+- 10
+- 32
+patch_size:
+- 5
+- 5
+- 32
+in_chans: 1
+embed_dim: 64
+depth: 12
+num_heads: 16
+mlp_ratio: 4.0
+drop_rate: 0.0
+attn_drop_rate: 0.0
+drop_path_rate: 0.0
+trunc_init: true
+num_prototipos: 32
+mask_ratio: 0.75
+rand_views: 10
+focal_views: 10
+rand_crop_scale:
+- 0.8
+- 1.0
+focal_crop_scale:
+- 0.5
+- 0.6
+num_workers: 8
+pin_memory: true
+spectral_jitter_strength: 0.1
+bwpe: false
+encoder_type: vanilla
+pooling_type: gated
+shuffle: true
